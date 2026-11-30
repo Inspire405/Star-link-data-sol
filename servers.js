@@ -8,7 +8,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: "20kb" }));
-app.use(cors());
+app.use(cors());app.use(express.static(__dirname));
 
 const records = new Map();
 
