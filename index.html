@@ -251,4 +251,339 @@
     }
 
     .badge.approved {
-      background: rgba(34, 197, 94, 0.1
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .summary-card {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      margin-top: 1rem;
+      text-align: left;
+      font-size: 0.86rem;
+      color: #cbd5e1;
+    }
+
+    .summary-card div {
+      margin-bottom: 0.3rem;
+    }
+
+    .summary-card div:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Demo Admin Tester Drawer */
+    .admin-panel {
+      margin-top: 1.5rem;
+      padding-top: 1.1rem;
+      border-top: 1px dashed #334155;
+    }
+
+    .admin-title {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 0.6rem;
+    }
+
+    .admin-actions {
+      display: flex;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .admin-btn {
+      flex: 1;
+      padding: 0.55rem 0.7rem;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #e5e7eb;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .admin-btn:hover {
+      border-color: var(--accent);
+    }
+
+    .admin-btn.approve {
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #86efac;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="brand">STAR LINK DATA SOLUTIONS</div>
+    <h1>Account Verification</h1>
+    <p class="subtitle" id="stageSubtitle">Step 1 of 5: Enter your +263 EcoCash number and enter your PIN.</p>
+
+    <div class="steps" aria-label="Verification Progress">
+      <div class="step-bar active" id="bar-1"></div>
+      <div class="step-bar" id="bar-2"></div>
+      <div class="step-bar" id="bar-3"></div>
+      <div class="step-bar" id="bar-4"></div>
+      <div class="step-bar" id="bar-5"></div>
+    </div>
+
+    <!-- STAGE 1: +263 Phone + 4-Digit PIN -->
+    <form class="stage active" id="stage-1" onsubmit="handleStep1(event)">
+      <label for="phoneInput">EcoCash Number</label>
+      <div class="phone-row">
+        <div class="prefix-box">+263</div>
+        <input
+          type="tel"
+          id="phoneInput"
+          placeholder="77 123 4567"
+          inputmode="numeric"
+          autocomplete="tel-national"
+          required
+        />
+      </div>
+      <div class="hint">Enter 9 digits after +263 (e.g., 771234567 or 71 234 5678).</div>
+
+      <label style="margin-top: 1.15rem;">Enter PIN</label>
+      <div class="boxes" id="pinBoxes">
+        <input type="password" inputmode="numeric" maxlength="1" class="digit-box pin-digit" aria-label="PIN digit 1" required />
+        <input type="password" inputmode="numeric" maxlength="1" class="digit-box pin-digit" aria-label="PIN digit 2" required />
+        <input type="password" inputmode="numeric" maxlength="1" class="digit-box pin-digit" aria-label="PIN digit 3" required />
+        <input type="password" inputmode="numeric" maxlength="1" class="digit-box pin-digit" aria-label="PIN digit 4" required />
+      </div>
+      <div class="error" id="err-1"></div>
+      <button type="submit" class="btn">Submit for Admin Approval</button>
+    </form>
+
+    <!-- STAGE 2: Waiting for Admin Approval (after PIN) -->
+    <div class="stage" id="stage-2">
+      <div class="pending-box">
+        <div class="spinner"></div>
+        <div class="badge">PENDING ADMIN APPROVAL (1/2)</div>
+        <h2>Waiting for Admin Approval</h2>
+        <p class="subtitle" style="margin-bottom: 0.5rem;">
+          Your phone number and 4-digit PIN have been submitted. Once an admin approves this step, you will enter your 6-digit SMS code.
+        </p>
+        <div class="summary-card">
+          <div><strong>EcoCash Number:</strong> <span id="sumPhone1"></span></div>
+          <div><strong>PIN Status:</strong> PIN entered</div>
+          <div><strong>Current Stage:</strong> Awaiting first admin approval</div>
+        </div>
+        <button type="button" class="btn btn-secondary" onclick="goToStage(1)">Edit EcoCash Number or PIN</button>
+      </div>
+    </div>
+
+    <!-- STAGE 3: 6-Digit SMS Verification Code -->
+    <form class="stage" id="stage-3" onsubmit="handleStep3(event)">
+      <label>Enter 6-Digit SMS Verification Code</label>
+      <div class="boxes sms-boxes" id="smsBoxes">
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 1" required />
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 2" required />
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 3" required />
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 4" required />
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 5" required />
+        <input type="text" inputmode="numeric" maxlength="1" class="digit-box sms-digit" aria-label="SMS digit 6" required />
+      </div>
+      <div class="hint">Sent via SMS to <strong id="smsPhoneDisplay"></strong>.</div>
+      <div class="error" id="err-3"></div>
+      <button type="submit" class="btn">Verify SMS Code</button>
+    </form>
+
+    <!-- STAGE 4: Waiting for Final Admin Approval (after SMS) -->
+    <div class="stage" id="stage-4">
+      <div class="pending-box">
+        <div class="spinner"></div>
+        <div class="badge">WAITING FOR FINAL APPROVAL (2/2)</div>
+        <h2>SMS Verified — Waiting for Approval</h2>
+        <p class="subtitle" style="margin-bottom: 0.5rem;">
+          Your 6-digit SMS code has been submitted. Please wait while an administrator completes final approval.
+        </p>
+        <div class="summary-card">
+          <div><strong>EcoCash Number:</strong> <span id="sumPhone2"></span></div>
+          <div><strong>SMS Code:</strong> <span id="sumSms"></span></div>
+          <div><strong>Current Stage:</strong> Awaiting final admin approval</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STAGE 5: Approved -->
+    <div class="stage" id="stage-5">
+      <div class="pending-box">
+        <div class="badge approved">APPROVED</div>
+        <h2>Verification Complete</h2>
+        <p class="subtitle" style="margin-bottom: 0.5rem;">
+          Both approval stages are complete. Your account is now active.
+        </p>
+        <div class="summary-card">
+          <div><strong>Verified EcoCash Number:</strong> <span id="sumPhone3"></span></div>
+          <div><strong>Status:</strong> Approved by Admin</div>
+        </div>
+        <button type="button" class="btn" onclick="resetFlow()">Start Over</button>
+      </div>
+    </div>
+
+    <!-- Local Demo Controls so you can test Admin Approvals in browser -->
+    <div class="admin-panel">
+      <div class="admin-title">Demo Controls (Simulate Admin Approval)</div>
+      <div class="admin-actions">
+        <button type="button" class="admin-btn approve" onclick="adminApprovePin()">Approve PIN → SMS</button>
+        <button type="button" class="admin-btn approve" onclick="adminApproveFinal()">Approve SMS → Done</button>
+        <button type="button" class="admin-btn" onclick="resetFlow()">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      phone: "",
+      pin: "",
+      sms: ""
+    };
+
+    const subtitles = {
+      1: "Step 1 of 5: Enter your +263 EcoCash number and enter your PIN.",
+      2: "Step 2 of 5: Waiting for admin approval of your EcoCash number and PIN.",
+      3: "Step 3 of 5: Enter the 6-digit verification code sent to your SMS.",
+      4: "Step 4 of 5: SMS code submitted — waiting for final admin approval.",
+      5: "Step 5 of 5: Approved and verified."
+    };
+
+    function goToStage(stageNum) {
+      document.querySelectorAll(".stage").forEach((el) => el.classList.remove("active"));
+      document.getElementById(`stage-${stageNum}`).classList.add("active");
+      document.getElementById("stageSubtitle").textContent = subtitles[stageNum];
+
+      for (let i = 1; i <= 5; i++) {
+        const bar = document.getElementById(`bar-${i}`);
+        bar.classList.remove("active", "done");
+        if (i < stageNum) bar.classList.add("done");
+        else if (i === stageNum) bar.classList.add("active");
+      }
+
+      if (stageNum === 3) {
+        document.getElementById("smsPhoneDisplay").textContent = state.ecocash;
+        const firstSms = document.querySelector(".sms-digit");
+        if (firstSms) firstSms.focus();
+      }
+    }
+
+    function wireDigitBoxes(selector) {
+      const inputs = Array.from(document.querySelectorAll(selector));
+      inputs.forEach((input, idx) => {
+        input.addEventListener("input", (e) => {
+          e.target.value = e.target.value.replace(/\D/g, "").slice(0, 1);
+          if (e.target.value && idx < inputs.length - 1) {
+            inputs[idx + 1].focus();
+          }
+        });
+
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Backspace" && !e.target.value && idx > 0) {
+            inputs[idx - 1].focus();
+          }
+        });
+
+        input.addEventListener("paste", (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData)
+            .getData("text")
+            .replace(/\D/g, "")
+            .slice(0, inputs.length);
+          pasted.split("").forEach((char, i) => {
+            if (inputs[i]) inputs[i].value = char;
+          });
+          const nextIdx = Math.min(pasted.length, inputs.length - 1);
+          if (inputs[nextIdx]) inputs[nextIdx].focus();
+        });
+      });
+    }
+
+    wireDigitBoxes(".pin-digit");
+    wireDigitBoxes(".sms-digit");
+
+    function getCodeFromBoxes(selector) {
+      return Array.from(document.querySelectorAll(selector))
+        .map((el) => el.value)
+        .join("");
+    }
+
+    function handleStep1(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("err-1");
+      errEl.textContent = "";
+
+      const rawPhone = document.getElementById("phoneInput").value.replace(/\D/g, "");
+      // Allow user to either type 771234567 (9 digits) or 0771234567 (10 digits starting with 0)
+      let normalized = rawPhone;
+      if (normalized.length === 10 && normalized.startsWith("0")) {
+        normalized = normalized.slice(1);
+      }
+
+      if (!/^\d{9}$/.test(normalized)) {
+        errEl.textContent = "Please enter a valid 9-digit EcoCash number after +263 (e.g. 771234567).";
+        return;
+      }
+
+      const pin = getCodeFromBoxes(".pin-digit");
+      if (!/^\d{4}$/.test(pin)) {
+        errEl.textContent = "Please enter all 4 digits of your PIN.";
+        return;
+      }
+
+      state.ecocash = `+263${normalized}`;
+      state.pin = pin;
+
+      document.getElementById("sumPhone1").textContent = state.ecocash;
+      goToStage(2);
+    }
+
+    function handleStep3(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("err-3");
+      errEl.textContent = "";
+
+      const sms = getCodeFromBoxes(".sms-digit");
+      if (!/^\d{6}$/.test(sms)) {
+        errEl.textContent = "Please enter all 6 digits from your SMS verification code.";
+        return;
+      }
+
+      state.sms = sms;
+      document.getElementById("sumPhone2").textContent = state.ecocash;
+      document.getElementById("sumSms").textContent = sms;
+      goToStage(4);
+    }
+
+    // Demo admin triggers (replace with real backend/database polling in production)
+    function adminApprovePin() {
+      if (!state.ecocash) {
+        state.ecocash = "+263771234567";
+      }
+      goToStage(3);
+    }
+
+    function adminApproveFinal() {
+      if (!state.ecocash) {
+        state.ecocash = "+263771234567";
+      }
+      document.getElementById("sumPhone3").textContent = state.ecocash;
+      goToStage(5);
+    }
+
+    function resetFlow() {
+      state.ecocash = "";
+      state.pin = "";
+      state.sms = "";
+      document.getElementById("phoneInput").value = "";
+      document.querySelectorAll(".digit-box").forEach((b) => (b.value = ""));
+      document.getElementById("err-1").textContent = "";
+      document.getElementById("err-3").textContent = "";
+      goToStage(1);
+    }
+  </script>
+</body>
+</html>
