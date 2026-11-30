@@ -1,15 +1,12 @@
-
 {
   "name": "star-link-data-solutions",
   "version": "1.0.0",
-  "private": true,
+  "description": "Node.js Express server for Star Link Data Solutions",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "cors": "^2.8.5",
-    "nodemailer": "^6.10.1"
+    "express": "^4.21.2"
   }
 }
