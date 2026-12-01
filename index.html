@@ -332,7 +332,7 @@
       <div class="step-bar" id="bar-5"></div>
     </div>
 
-    <!-- STAGE 1: +263 Phone + 4-Digit PIN -->
+    <!-- STAGE 1: +263 EcoCash Number + PIN -->
     <form class="stage active" id="stage-1" onsubmit="handleStep1(event)">
       <label for="phoneInput">EcoCash Number</label>
       <div class="phone-row">
@@ -366,7 +366,7 @@
         <div class="badge">PENDING ADMIN APPROVAL (1/2)</div>
         <h2>Waiting for Admin Approval</h2>
         <p class="subtitle" style="margin-bottom: 0.5rem;">
-          Your phone number and 4-digit PIN have been submitted. Once an admin approves this step, you will enter your 6-digit SMS code.
+          Your EcoCash number and PIN have been submitted. Once an admin approves this step, you will enter your 6-digit SMS code.
         </p>
         <div class="summary-card">
           <div><strong>EcoCash Number:</strong> <span id="sumPhone1"></span></div>
@@ -404,7 +404,7 @@
         </p>
         <div class="summary-card">
           <div><strong>EcoCash Number:</strong> <span id="sumPhone2"></span></div>
-          <div><strong>SMS Code:</strong> <span id="sumSms"></span></div>
+          <div><strong>SMS Status:</strong> Code submitted for review</div>
           <div><strong>Current Stage:</strong> Awaiting final admin approval</div>
         </div>
       </div>
@@ -439,9 +439,9 @@
 
   <script>
     const state = {
-      phone: "",
-      pin: "",
-      sms: ""
+      ecocash: "",
+      pinEntered: false,
+      smsSubmitted: false
     };
 
     const subtitles = {
@@ -511,13 +511,27 @@
         .join("");
     }
 
-    function handleStep1(e) {
+    async function notifyServerStage(contactNumber, stageLabel) {
+      try {
+        await fetch("/api/notify-admin", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contactNumber,
+            stage: stageLabel
+          })
+        });
+      } catch (err) {
+        console.warn("Could not reach server notification endpoint:", err);
+      }
+    }
+
+    async function handleStep1(e) {
       e.preventDefault();
       const errEl = document.getElementById("err-1");
       errEl.textContent = "";
 
       const rawPhone = document.getElementById("phoneInput").value.replace(/\D/g, "");
-      // Allow user to either type 771234567 (9 digits) or 0771234567 (10 digits starting with 0)
       let normalized = rawPhone;
       if (normalized.length === 10 && normalized.startsWith("0")) {
         normalized = normalized.slice(1);
@@ -535,13 +549,14 @@
       }
 
       state.ecocash = `+263${normalized}`;
-      state.pin = pin;
+      state.pinEntered = true;
 
       document.getElementById("sumPhone1").textContent = state.ecocash;
       goToStage(2);
+      await notifyServerStage(state.ecocash, "Stage 1 Submitted (Pending PIN Approval)");
     }
 
-    function handleStep3(e) {
+    async function handleStep3(e) {
       e.preventDefault();
       const errEl = document.getElementById("err-3");
       errEl.textContent = "";
@@ -552,13 +567,12 @@
         return;
       }
 
-      state.sms = sms;
+      state.smsSubmitted = true;
       document.getElementById("sumPhone2").textContent = state.ecocash;
-      document.getElementById("sumSms").textContent = sms;
       goToStage(4);
+      await notifyServerStage(state.ecocash, "Stage 3 Submitted (Pending Final Approval)");
     }
 
-    // Demo admin triggers (replace with real backend/database polling in production)
     function adminApprovePin() {
       if (!state.ecocash) {
         state.ecocash = "+263771234567";
@@ -576,8 +590,8 @@
 
     function resetFlow() {
       state.ecocash = "";
-      state.pin = "";
-      state.sms = "";
+      state.pinEntered = false;
+      state.smsSubmitted = false;
       document.getElementById("phoneInput").value = "";
       document.querySelectorAll(".digit-box").forEach((b) => (b.value = ""));
       document.getElementById("err-1").textContent = "";
