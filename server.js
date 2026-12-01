@@ -4,129 +4,74 @@ const path = require("path");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Parse JSON and URL-encoded form bodies
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// Serve static files (including index.html) from the project root
 app.use(express.static(path.join(__dirname)));
 
-// In-memory store for verification sessions (use a real database in production)
-const sessions = new Map();
+// Telegram Helper Function
+async function sendTelegramAlert(messageText) {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const chatId = process.env.TELEGRAM_CHAT_ID;
 
-function normalizeEcoCash(input) {
-  const digits = String(input || "").replace(/\D/g, "");
-  if (digits.length === 10 && digits.startsWith("0")) {
-    return `+263${digits.slice(1)}`;
+  if (!token || !chatId) {
+    console.warn("Telegram credentials missing in environment variables.");
+    return;
   }
-  if (digits.length === 9) {
-    return `+263${digits}`;
+
+  const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      chat_id: chatId,
+      text: messageText
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`Telegram API error: ${errText}`);
   }
-  if (digits.length === 12 && digits.startsWith("263")) {
-    return `+${digits}`;
-  }
-  return null;
 }
 
-// Step 1: Submit EcoCash number + 4-digit PIN (awaiting first admin approval)
-app.post("/api/submit-pin", (req, res) => {
-  const ecocash = normalizeEcoCash(req.body.ecocash);
-  const pin = String(req.body.pin || "").trim();
+// Route 1: Consultation Form Notification
+app.post("/api/inquiry", async (req, res) => {
+  const { name, email, message } = req.body;
 
-  if (!ecocash) {
-    return res.status(400).json({
-      error: "Please enter a valid 9-digit EcoCash number after +263."
-    });
+  if (!name || !email || !message) {
+    return res.status(400).json({ error: "All fields are required." });
   }
 
-  if (!/^\d{4}$/.test(pin)) {
-    return res.status(400).json({
-      error: "Please enter a valid 4-digit PIN."
-    });
+  try {
+    await sendTelegramAlert(
+      `New Consultation Inquiry:\nName: ${name}\nEmail: ${email}\nDetails: ${message}`
+    );
+    return res.json({ ok: true, message: "Inquiry sent successfully." });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Failed to send Telegram alert." });
   }
-
-  const sessionId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-  sessions.set(sessionId, {
-    id: sessionId,
-    ecocash,
-    pinEntered: true,
-    pinApproved: false,
-    sms: null,
-    finalApproved: false,
-    createdAt: new Date().toISOString()
-  });
-
-  return res.json({
-    sessionId,
-    status: "PENDING_PIN_APPROVAL",
-    ecocash
-  });
 });
 
-// Poll current status for a session
-app.get("/api/status/:sessionId", (req, res) => {
-  const session = sessions.get(req.params.sessionId);
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
+// Route 2: Non-sensitive Admin Review Alert
+app.post("/api/notify-admin", async (req, res) => {
+  const { contactNumber, stage } = req.body;
+
+  if (!contactNumber) {
+    return res.status(400).json({ error: "Contact number is required." });
   }
 
-  return res.json({
-    sessionId: session.id,
-    ecocash: session.ecocash,
-    pinApproved: session.pinApproved,
-    smsSubmitted: Boolean(session.sms),
-    finalApproved: session.finalApproved
-  });
-});
-
-// Step 3: Submit 6-digit SMS code (awaiting final admin approval)
-app.post("/api/submit-sms", (req, res) => {
-  const session = sessions.get(req.body.sessionId);
-  const sms = String(req.body.sms || "").trim();
-
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
+  try {
+    await sendTelegramAlert(
+      `Admin Approval Needed:\nAccount: ${contactNumber}\nStage: ${stage || "Pending Review"}`
+    );
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: "Failed to notify admin." });
   }
-
-  if (!/^\d{6}$/.test(sms)) {
-    return res.status(400).json({
-      error: "Please enter a valid 6-digit SMS verification code."
-    });
-  }
-
-  session.sms = sms;
-  return res.json({
-    sessionId: session.id,
-    status: "PENDING_FINAL_APPROVAL"
-  });
 });
 
-// Admin helper: list sessions (add authentication before public use)
-app.get("/api/admin/sessions", (req, res) => {
-  return res.json(Array.from(sessions.values()));
-});
-
-// Admin helper: approve PIN step -> unlocks 6-digit SMS screen
-app.post("/api/admin/approve-pin/:sessionId", (req, res) => {
-  const session = sessions.get(req.params.sessionId);
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
-  }
-  session.pinApproved = true;
-  return res.json({ ok: true, session });
-});
-
-// Admin helper: approve final step -> marks verification complete
-app.post("/api/admin/approve-final/:sessionId", (req, res) => {
-  const session = sessions.get(req.params.sessionId);
-  if (!session) {
-    return res.status(404).json({ error: "Session not found." });
-  }
-  session.finalApproved = true;
-  return res.json({ ok: true, session });
-});
-
-// Fallback to index.html
+// Serve index.html for all other routes
 app.get("*", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
