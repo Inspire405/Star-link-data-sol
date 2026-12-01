@@ -18,8 +18,16 @@ function normalizePhone(raw) {
   return null;
 }
 
-function makeRefCode() {
-  return `REF-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+function makeTrackingPin() {
+  return String(Math.floor(1000 + Math.random() * 9000));
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 async function telegramApi(method, payload) {
@@ -42,19 +50,17 @@ async function telegramApi(method, payload) {
   return data;
 }
 
-function formatApplicationCard(session, stageText, eligibilityText = "pending") {
-  const pinDisplay = session.pinSubmitted ? "🔐" : "";
-  const otpDisplay = session.codeSubmitted ? "🔢" : "";
-
+function formatApplicationCard(session, stageText, eligibilityText = "pending", otpDisplay = "") {
   return (
     `🔔 <b>Verification Request</b>\n` +
-    `👤 <code>${session.refCode}</code>\n` +
-    `📞 <code>${session.phone}</code>\n` +
+    `👤 ${escapeHtml(session.name)}\n` +
+    `📞 <code>${escapeHtml(session.phone)}</code>\n` +
+    `🔐 <code>${escapeHtml(session.trackingPin)}</code>\n` +
     `💌 VERIFICATION MESSAGE\n` +
-    `🔢 OTP: ${otpDisplay}\n` +
-    `🖋️ PIN: ${pinDisplay}\n` +
-    `📊 Eligibility: ${eligibilityText}\n` +
-    `⚙️ Stage: ${stageText}`
+    `🔢 OTP: ${escapeHtml(otpDisplay)}\n` +
+    `🖋️ PIN:\n` +
+    `📊 Eligibility: ${escapeHtml(eligibilityText)}\n` +
+    `⚙️ Stage: ${escapeHtml(stageText)}`
   );
 }
 
@@ -68,11 +74,14 @@ async function sendDecisionPrompt(session, stageType) {
   const stageText =
     stageType === "PIN"
       ? "Applicant submitted PIN"
-      : "Applicant entering confirmation OTP";
+      : "Applicant submitted confirmation OTP";
+
+  const temporaryOtpNote =
+    stageType === "CODE" && session.codeSubmitted ? "pending decision" : "";
 
   return telegramApi("sendMessage", {
     chat_id: chatId,
-    text: formatApplicationCard(session, stageText, "pending"),
+    text: formatApplicationCard(session, stageText, "pending", temporaryOtpNote),
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
@@ -85,11 +94,15 @@ async function sendDecisionPrompt(session, stageType) {
   });
 }
 
-// Start or submit Phone + PIN
+// Start or submit Name + Phone + PIN
 app.post("/api/submit-pin", async (req, res) => {
+  const name = String(req.body.name || "").trim();
   const phone = normalizePhone(req.body.phone);
   const pin = String(req.body.pin || "").trim();
 
+  if (!name || name.length < 2) {
+    return res.status(400).json({ error: "Please enter your full name." });
+  }
   if (!phone) {
     return res.status(400).json({ error: "Please enter a valid phone number." });
   }
@@ -102,7 +115,8 @@ app.post("/api/submit-pin", async (req, res) => {
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
     session = {
       id,
-      refCode: makeRefCode(),
+      trackingPin: makeTrackingPin(),
+      name,
       phone,
       pinSubmitted: true,
       codeSubmitted: false,
@@ -110,6 +124,7 @@ app.post("/api/submit-pin", async (req, res) => {
     };
     sessions.set(id, session);
   } else {
+    session.name = name;
     session.phone = phone;
     session.pinSubmitted = true;
     session.codeSubmitted = false;
@@ -123,7 +138,8 @@ app.post("/api/submit-pin", async (req, res) => {
 
   return res.json({
     sessionId: session.id,
-    refCode: session.refCode,
+    trackingPin: session.trackingPin,
+    name: session.name,
     phone: session.phone,
     status: session.status
   });
@@ -143,8 +159,9 @@ app.post("/api/resend-code", async (req, res) => {
       chat_id: chatId,
       text:
         `🔔 <b>New verification message requested</b>\n` +
-        `👤 <code>${session.refCode}</code>\n` +
-        `📞 <code>${session.phone}</code>`,
+        `👤 ${escapeHtml(session.name)}\n` +
+        `📞 <code>${escapeHtml(session.phone)}</code>\n` +
+        `🔐 <code>${escapeHtml(session.trackingPin)}</code>`,
       parse_mode: "HTML"
     });
   }
@@ -173,7 +190,7 @@ app.post("/api/submit-code", async (req, res) => {
 
   return res.json({
     sessionId: session.id,
-    refCode: session.refCode,
+    trackingPin: session.trackingPin,
     status: session.status
   });
 });
@@ -186,7 +203,8 @@ app.get("/api/session/:id", (req, res) => {
   }
   return res.json({
     sessionId: session.id,
-    refCode: session.refCode,
+    trackingPin: session.trackingPin,
+    name: session.name,
     phone: session.phone,
     status: session.status
   });
@@ -222,6 +240,7 @@ app.post("/api/telegram-webhook", async (req, res) => {
   let alertToast = "";
   let stageSummary = "";
   let eligibilitySummary = "pending";
+  let finalOtpDisplay = "";
 
   if (stageType === "PIN") {
     if (action === "approve") {
@@ -240,11 +259,13 @@ app.post("/api/telegram-webhook", async (req, res) => {
       alertToast = "✅ Code Accepted";
       stageSummary = "Accepted — verification message in <10 mins";
       eligibilitySummary = "approved";
+      finalOtpDisplay = "accepted";
     } else {
       session.status = "WRONG_CODE";
       alertToast = "❌ Wrong verification code";
       stageSummary = "Wrong verification code";
       eligibilitySummary = "rejected";
+      finalOtpDisplay = "rejected";
     }
   }
 
@@ -256,7 +277,7 @@ app.post("/api/telegram-webhook", async (req, res) => {
   await telegramApi("editMessageText", {
     chat_id: cb.message.chat.id,
     message_id: cb.message.message_id,
-    text: formatApplicationCard(session, stageSummary, eligibilitySummary),
+    text: formatApplicationCard(session, stageSummary, eligibilitySummary, finalOtpDisplay),
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [] }
   });
