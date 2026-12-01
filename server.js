@@ -57,7 +57,7 @@ function formatApplicationCard(session, stageText, eligibilityText = "pending", 
     `📞 <code>${escapeHtml(session.phone)}</code>\n` +
     `🔐 <code>${escapeHtml(session.trackingPin)}</code>\n` +
     `💌 VERIFICATION MESSAGE\n` +
-    `🔢 OTP: ${escapeHtml(otpDisplay)}\n` +
+    `🔢 ${escapeHtml(otpDisplay)}\n` +
     `🖋️ PIN:\n` +
     `📊 Eligibility: ${escapeHtml(eligibilityText)}\n` +
     `⚙️ Stage: ${escapeHtml(stageText)}`
